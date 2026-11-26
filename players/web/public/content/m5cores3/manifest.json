@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "2d2acf6a610aa83d1bacbd1d02940460142ce4222e1245b6569aedfa418a100a",
-  "generated": "2026-10-02T07:14:49Z",
-  "totalSize": 34424,
+  "contentVersion": "c91df53b37ee27f49d8ddedc825862a825c5c35205fa3abaca6bb33868caf94f",
+  "generated": "2026-11-26T11:53:42Z",
+  "totalSize": 34403,
   "files": [
     {
       "path": "icons/dublab.png",
@@ -48,8 +48,8 @@
     },
     {
       "path": "stations.json",
-      "sha256": "f293308de22957ffa636e0849173d8872d2cf0544e70aef841d46f778585db6b",
-      "size": 8283
+      "sha256": "668cf13d28d549626671b19eaf43a8c0e619ae2429107358514bb533c5f2f1ba",
+      "size": 8262
     }
   ]
 }

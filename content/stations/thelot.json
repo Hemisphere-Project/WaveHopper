@@ -3,7 +3,7 @@
   "station": "The Lot Radio",
   "channel": "main",
   "city": "Brooklyn",
-  "url": "https://livepeercdn.studio/hls/85c28sa2o8wppm58/index.m3u8",
+  "url": "https://live-test.thelotradio.com/live/vaudio/index.m3u8",
   "format": "hls",
   "color": "#2aeb62",
   "homepage": "https://www.thelotradio.com/",
@@ -12,5 +12,5 @@
     "type": "thelot-html",
     "endpoint": "https://www.thelotradio.com/"
   },
-  "m5Url": "https://playback.livepeer.studio/hls/85c28sa2o8wppm58/index.m3u8?video=false"
+  "m5Url": "http://live-test.thelotradio.com/live/vaudio/index.m3u8"
 }

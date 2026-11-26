@@ -96,7 +96,7 @@ stations are appended alphabetically by the build).
 | LYL Radio      | 1        | self-hosted    | added  |
 | Noods Radio    | 1        | Radiocult      | added  |
 | NTS            | 18       | Radiomast      | added  |
-| The Lot Radio  | 1        | Livepeer (HLS) | added  |
+| The Lot Radio  | 1        | self-hosted HLS | added  |
 | Wave Zero      | 1        | AzuraCast      | added  |
 
 ### Importing stations

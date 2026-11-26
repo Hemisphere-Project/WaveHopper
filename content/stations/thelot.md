@@ -3,11 +3,12 @@ id: thelot
 name: The Lot Radio
 site: https://www.thelotradio.com/
 status: added
-last_checked: 2026-05-06
+last_checked: 2026-11-26
 ---
 
 ## Channels
-- [x] main (Brooklyn) — https://livepeercdn.studio/hls/85c28sa2o8wppm58/index.m3u8
+- [x] main (Brooklyn) — https://live-test.thelotradio.com/live/vaudio/index.m3u8
+  (audio-only rendition; was Livepeer until Nov 2026, see the last section)
 
 ## Extraction notes
 Next.js site (`/_next/static/chunks/...`), but the player config is inlined in
@@ -94,3 +95,26 @@ marginal link), so m5Url now starts at `playback.livepeer.studio` — one
 handshake saved, Livepeer's geo edge selection kept (don't pin the catalyst
 node). Web `url` unchanged. The CDN window is now 23 × 2 s segments (~46 s),
 not the ~5 s noted in July; the lib starts at the oldest segment.
+
+## Moved off Livepeer (2026-11-26)
+Both players failed to connect: `livepeercdn.studio/hls/…` answered 504 at
+its bunny.net edge ("could not establish a connection to livepeercdn.studio")
+and `playback.livepeer.studio` timed out. The Lot's homepage no longer
+references Livepeer at all: the `streams[0].src` blob now carries a
+self-hosted HLS, `https://live-test.thelotradio.com/live/index.m3u8`
+(also in `og:video`), behind Cloudflare, CORS `*`.
+
+The master is an ffmpeg ladder (1080p ~4.8 Mbps and 480p ~1.2 Mbps H.264)
+with the audio as a separate `EXT-X-MEDIA TYPE=AUDIO` rendition,
+`vaudio/index.m3u8`: a plain media playlist of MPEG-TS segments, AAC-LC
+48 kHz stereo ~196 kbps, 6 s segments, ~10 in the window (~60 s), with
+`EXT-X-PROGRAM-DATE-TIME`. Both players now use that rendition, not the
+master, so neither pulls video: `url` over HTTPS (web, mixed content),
+`m5Url` over plain HTTP (answers 200 without a redirect; frees the TLS heap,
+contract use 2). The station now streams 24/7 (restreams fill the gaps
+between live shows), so "offline" playlists should be rarer.
+
+The host is named `live-test`: likely provisional. If it breaks again,
+re-read `streams[0].src` / `og:video` on the homepage and take the
+`TYPE=AUDIO` URI from the new master. Now-playing (`thelot-html`) was
+unaffected: the schedule events still parse from the same page.
