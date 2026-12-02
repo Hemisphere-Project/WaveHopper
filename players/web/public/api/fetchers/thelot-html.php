@@ -1,9 +1,14 @@
 <?php
 // The Lot Radio now-playing fetcher.
 // Source: homepage HTML (React Flight payload) at https://www.thelotradio.com/
-// The page embeds the current day's lineup as event objects with summary/start/end.
-// No dedicated now-playing JSON endpoint was found, and ffprobe did not expose a
-// visible HLS ID3/data stream on the live variant.
+// The page embeds a `schedule` array (about four weeks around today) of event
+// objects {id, summary, description, start, end, reccuring, …}. No dedicated
+// now-playing JSON endpoint was found, and ffprobe did not expose a visible HLS
+// ID3/data stream on the live variant.
+//
+// The array is located and decoded as JSON — never matched field-by-field: a
+// regex that required `start` right after `summary` returned nothing (204) from
+// the day The Lot added `description` between them (seen 2026-12-02).
 //
 // Mapping: event.summary -> title (show name / host string as published by The Lot)
 //          subtitle      -> null (no separate secondary field in the embedded data)
@@ -24,6 +29,74 @@ function wh_fetch_nowplaying_thelot_html_can_use_stale(?array $cached): bool {
     // plus a small grace window for clock skew / fetch timing. Don't pin an old
     // day's schedule forever.
     return time() <= ($ends + 300);
+}
+
+// The JSON value that opens at $text[$pos] ('[' or '{'), decoded; null if it
+// does not close or does not parse. String-aware, so brackets inside a show's
+// description cannot unbalance it.
+function wh_fetch_nowplaying_thelot_html_json_at(string $text, int $pos): ?array {
+    $len = strlen($text);
+    $depth = 0;
+    for ($i = $pos; $i < $len; $i++) {
+        $i += strcspn($text, '"[]{}', $i);
+        if ($i >= $len) break;
+        $c = $text[$i];
+        if ($c === '"') {
+            // Skip the string: to the next quote not escaped by a backslash.
+            for ($i++; $i < $len; $i++) {
+                $i += strcspn($text, '"\\', $i);
+                if ($i >= $len || $text[$i] === '"') break;
+                $i++; // a backslash: skip the escaped character
+            }
+            continue;
+        }
+        if ($c === '[' || $c === '{') {
+            $depth++;
+            continue;
+        }
+        $depth--;
+        if ($depth === 0) {
+            $value = json_decode(substr($text, $pos, $i - $pos + 1), true);
+            return is_array($value) ? $value : null;
+        }
+    }
+    return null;
+}
+
+// The homepage's `schedule` array. Next.js App Router pages carry their data as
+// JS string literals (`self.__next_f.push([1,"…"])`), so the JSON is escaped
+// once more inside the HTML: decode each literal, then look for the array.
+// The raw HTML is searched too, in case the data ever moves to plain JSON
+// (`__NEXT_DATA__`, a JSON-LD block).
+function wh_fetch_nowplaying_thelot_html_schedule(string $raw): ?array {
+    $texts = [$raw];
+    $marker = 'self.__next_f.push([1,';
+    $len = strlen($raw);
+    $offset = 0;
+    while (($at = strpos($raw, $marker, $offset)) !== false) {
+        $start = $at + strlen($marker);
+        $offset = $start;
+        if (($raw[$start] ?? '') !== '"') continue;
+        for ($i = $start + 1; $i < $len; $i++) {
+            $i += strcspn($raw, '"\\', $i);
+            if ($i >= $len || $raw[$i] === '"') break;
+            $i++;
+        }
+        if ($i >= $len) break;
+        $decoded = json_decode(substr($raw, $start, $i - $start + 1));
+        if (is_string($decoded)) $texts[] = $decoded;
+        $offset = $i + 1;
+    }
+
+    foreach ($texts as $text) {
+        $offset = 0;
+        while (($at = strpos($text, '"schedule":[', $offset)) !== false) {
+            $offset = $at + 1;
+            $schedule = wh_fetch_nowplaying_thelot_html_json_at($text, $at + strlen('"schedule":'));
+            if ($schedule) return $schedule;
+        }
+    }
+    return null;
 }
 
 function wh_fetch_nowplaying_thelot_html_extract(string $url): ?array {
@@ -86,22 +159,17 @@ function wh_fetch_nowplaying_thelot_html_extract(string $url): ?array {
         ?? $tryCurl(false);
     if ($raw === null) return null;
 
-    $pattern = "/summary\\\\\":\\\\\"([^\\\\\"]+)\\\\\",\\\\\"start\\\\\":\\\\\"([^\\\\\"]+)\\\\\",\\\\\"end\\\\\":\\\\\"([^\\\\\"]+)\\\\\"/";
-    if (!preg_match_all($pattern, $raw, $matches, PREG_SET_ORDER)) return null;
-
-    $decode = static function(string $value): string {
-        $decoded = json_decode('"' . $value . '"');
-        if (!is_string($decoded)) {
-            $decoded = str_replace(['\\/', '\\\\'], ['/', '\\'], $value);
-        }
-        return trim(html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    };
+    $schedule = wh_fetch_nowplaying_thelot_html_schedule($raw);
+    if (!$schedule) return null;
 
     $events = [];
-    foreach ($matches as $match) {
-        $title = $decode((string)$match[1]);
-        $startRaw = $decode((string)$match[2]);
-        $endRaw = $decode((string)$match[3]);
+    foreach ($schedule as $item) {
+        if (!is_array($item)) continue;
+        $summary = $item['summary'] ?? null;
+        $startRaw = $item['start'] ?? null;
+        $endRaw = $item['end'] ?? null;
+        if (!is_string($summary) || !is_string($startRaw) || !is_string($endRaw)) continue;
+        $title = trim(html_entity_decode($summary, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         if ($title === '') continue;
 
         $startTs = strtotime($startRaw);

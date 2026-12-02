@@ -3,7 +3,7 @@ id: thelot
 name: The Lot Radio
 site: https://www.thelotradio.com/
 status: added
-last_checked: 2026-11-26
+last_checked: 2026-12-02
 ---
 
 ## Channels
@@ -118,3 +118,17 @@ The host is named `live-test`: likely provisional. If it breaks again,
 re-read `streams[0].src` / `og:video` on the homepage and take the
 `TYPE=AUDIO` URI from the new master. Now-playing (`thelot-html`) was
 unaffected: the schedule events still parse from the same page.
+
+## Now-playing parser no longer field-order bound (2026-12-02)
+The web player showed no now-playing for The Lot: `/api/now-playing.php?id=thelot`
+answered 204 while a show was on air. The homepage's schedule events had gained a
+`description` field between `summary` and `start`, and `thelot-html` matched
+`summary`, `start`, `end` as adjacent keys with one regex, so it matched nothing.
+The stream move of 26/11 had nothing to do with it.
+
+The fetcher now finds the `schedule` array (decoding the
+`self.__next_f.push([1,"…"])` string literals first) and reads it as JSON, so
+added or reordered fields no longer matter. Side gain: show titles holding `&`,
+quotes or other escaped characters (e.g. "The Jump Off with Jin & Juice") used
+to be skipped by the old regex and now display. The array covers about four
+weeks around today, and the gaps between live shows appear as `RESTREAM` events.
